@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="he" dir="ltr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>מפת תוחלת חיים עולמית</title>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson@3"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: #0d1b2a;
+      color: #e0e8f0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    header {
+      width: 100%;
+      text-align: center;
+      padding: 22px 20px 10px;
+      background: linear-gradient(180deg, #0a131e 0%, #0d1b2a 100%);
+    }
+
+    header h1 {
+      font-size: 2rem;
+      font-weight: 700;
+      color: #e8f4fd;
+      letter-spacing: 1px;
+    }
+
+    header p {
+      font-size: 0.95rem;
+      color: #8fb4d4;
+      margin-top: 5px;
+    }
+
+    #map-container {
+      width: 98%;
+      max-width: 1200px;
+      position: relative;
+      margin: 10px auto 0;
+    }
+
+    svg#world-map {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 10px;
+      background: #1a3550;
+      box-shadow: 0 4px 30px rgba(0,0,0,0.5);
+    }
+
+    .country {
+      stroke: #1e3a54;
+      stroke-width: 0.4px;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+
+    .country:hover {
+      stroke: #ffffff;
+      stroke-width: 1.2px;
+      opacity: 0.85;
+    }
+
+    .country.no-data {
+      fill: #2e4a62;
+    }
+
+    /* Tooltip */
+    #tooltip {
+      position: fixed;
+      display: none;
+      background: rgba(10, 25, 40, 0.96);
+      border: 1px solid #3a7fbf;
+      border-radius: 8px;
+      padding: 10px 16px;
+      pointer-events: none;
+      z-index: 1000;
+      min-width: 180px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.6);
+    }
+
+    #tooltip .tt-country {
+      font-size: 1rem;
+      font-weight: 700;
+      color: #e0f0ff;
+      border-bottom: 1px solid #2a5a8a;
+      padding-bottom: 6px;
+      margin-bottom: 6px;
+    }
+
+    #tooltip .tt-value {
+      font-size: 1.45rem;
+      font-weight: 800;
+      color: #56d4ff;
+    }
+
+    #tooltip .tt-label {
+      font-size: 0.78rem;
+      color: #8ab8d8;
+      margin-top: 2px;
+    }
+
+    #tooltip .tt-bar-bg {
+      height: 6px;
+      background: #1e3a54;
+      border-radius: 3px;
+      margin-top: 8px;
+      overflow: hidden;
+    }
+
+    #tooltip .tt-bar-fill {
+      height: 100%;
+      border-radius: 3px;
+      transition: width 0.2s;
+    }
+
+    /* Legend */
+    #legend-container {
+      width: 98%;
+      max-width: 1200px;
+      margin: 16px auto 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    #legend-title {
+      font-size: 0.85rem;
+      color: #8ab8d8;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    #legend-svg {
+      display: block;
+    }
+
+    .legend-label {
+      font-size: 11px;
+      fill: #a0c4e0;
+    }
+
+    .legend-tick line {
+      stroke: #a0c4e0;
+    }
+
+    #no-data-legend {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      color: #8ab8d8;
+    }
+
+    #no-data-legend span.box {
+      width: 18px;
+      height: 12px;
+      background: #2e4a62;
+      border-radius: 2px;
+      border: 1px solid #3a6080;
+      display: inline-block;
+    }
+
+    /* Stats bar */
+    #stats-bar {
+      display: flex;
+      gap: 28px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin: 4px auto 8px;
+      padding: 10px 20px;
+      background: rgba(255,255,255,0.04);
+      border-radius: 8px;
+      width: 98%;
+      max-width: 1200px;
+    }
+
+    .stat-item {
+      text-align: center;
+    }
+
+    .stat-item .stat-val {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: #56d4ff;
+    }
+
+    .stat-item .stat-lbl {
+      font-size: 0.72rem;
+      color: #7a9db8;
+      margin-top: 2px;
+    }
+
+    /* Source */
+    footer {
+      width: 100%;
+      text-align: center;
+      padding: 12px 20px 20px;
+      font-size: 0.78rem;
+      color: #5a8aaa;
+      line-height: 1.6;
+    }
+
+    footer a {
+      color: #3a9fd8;
+      text-decoration: none;
+    }
+
+    footer a:hover {
+      text-decoration: underline;
+    }
+
+    .graticule {
+      fill: none;
+      stroke: #1e3a5a;
+      stroke-width: 0.3px;
+    }
+
+    .sphere {
+      fill: #0f2237;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🌍 מפת תוחלת חיים עולמית</h1>
+  <p>תוחלת חיים ממוצעת בלידה לפי מדינה — נתוני 2022</p>
+</header>
+
+<div id="stats-bar">
+  <div class="stat-item"><div class="stat-val" id="stat-global">—</div><div class="stat-lbl">ממוצע עולמי (שנים)</div></div>
+  <div class="stat-item"><div class="stat-val" id="stat-max">—</div><div class="stat-lbl">הגבוה ביותר</div></div>
+  <div class="stat-item"><div class="stat-val" id="stat-min">—</div><div class="stat-lbl">הנמוך ביותר</div></div>
+  <div class="stat-item"><div class="stat-val" id="stat-countries">—</div><div class="stat-lbl">מדינות במפה</div></div>
+</div>
+
+<div id="map-container">
+  <svg id="world-map" viewBox="0 0 960 500"></svg>
+</div>
+
+<div id="legend-container">
+  <div id="legend-title">תוחלת חיים (שנים):</div>
+  <svg id="legend-svg" width="400" height="44"></svg>
+  <div id="no-data-legend"><span class="box"></span> אין נתונים</div>
+</div>
+
+<div id="tooltip">
+  <div class="tt-country" id="tt-country"></div>
+  <div class="tt-value" id="tt-value"></div>
+  <div class="tt-label">שנות חיים ממוצעות בלידה</div>
+  <div class="tt-bar-bg"><div class="tt-bar-fill" id="tt-bar"></div></div>
+</div>
+
+<footer>
+  <strong>מקורות:</strong>
+  <a href="https://www.who.int/data/gho/data/themes/mortality-and-global-health-estimates/ghe-life-expectancy-and-healthy-life-expectancy" target="_blank">
+    ארגון הבריאות העולמי (WHO) — Global Health Observatory
+  </a>
+  &nbsp;|&nbsp;
+  <a href="https://data.worldbank.org/indicator/SP.DYN.LE00.IN" target="_blank">
+    הבנק העולמי — World Development Indicators
+  </a>
+  &nbsp;|&nbsp;
+  <a href="https://population.un.org/wpp/" target="_blank">
+    האומות המאוחדות — World Population Prospects 2024
+  </a>
+  <br>
+  נתונים לשנת 2022 · מפה: Natural Earth / TopoJSON
+</footer>
+
+<script>
+// ── Life Expectancy Data (WHO / World Bank 2022) ──────────────────────────────
+// Key: ISO numeric country code (as string), Value: [life_expectancy, country_name_he]
+const lifeExpData = {
+  "004": [65.0, "אפגניסטן"],
+  "008": [77.8, "אלבניה"],
+  "012": [76.4, "אלג'יריה"],
+  "024": [63.1, "אנגולה"],
+  "032": [76.9, "ארגנטינה"],
+  "036": [83.5, "אוסטרליה"],
+  "040": [81.7, "אוסטריה"],
+  "031": [73.0, "אזרבייג'ן"],
+  "044": [73.9, "בהאמה"],
+  "048": [78.2, "בחריין"],
+  "050": [73.1, "בנגלדש"],
+  "051": [75.1, "ארמניה"],
+  "056": [82.0, "בלגיה"],
+  "064": [72.5, "בהוטן"],
+  "068": [71.5, "בוליביה"],
+  "070": [77.4, "בוסניה והרצגובינה"],
+  "072": [69.6, "בוצוואנה"],
+  "076": [75.5, "ברזיל"],
+  "096": [76.0, "ברוניי"],
+  "100": [75.6, "בולגריה"],
+  "104": [67.1, "מיאנמר"],
+  "108": [61.8, "בורונדי"],
+  "116": [70.3, "קמבודיה"],
+  "120": [60.5, "קמרון"],
+  "124": [82.3, "קנדה"],
+  "140": [54.5, "הרפובליקה המרכז-אפריקאית"],
+  "144": [77.0, "סרי לנקה"],
+  "148": [53.1, "צ'אד"],
+  "152": [80.2, "צ'ילה"],
+  "156": [78.6, "סין"],
+  "170": [73.8, "קולומביה"],
+  "174": [64.9, "קומורוס"],
+  "178": [65.5, "קונגו"],
+  "180": [60.4, "הרפובליקה הדמוקרטית של קונגו"],
+  "188": [80.8, "קוסטה ריקה"],
+  "191": [78.0, "קרואטיה"],
+  "192": [74.9, "קובה"],
+  "196": [81.0, "קפריסין"],
+  "203": [79.5, "צ'כיה"],
+  "204": [60.0, "בנין"],
+  "208": [81.4, "דנמרק"],
+  "214": [74.6, "הרפובליקה הדומיניקנית"],
+  "218": [77.3, "אקוודור"],
+  "818": [72.0, "מצרים"],
+  "222": [73.0, "אל סלוודור"],
+  "231": [67.8, "אתיופיה"],
+  "233": [78.8, "אסטוניה"],
+  "242": [70.0, "פיג'י"],
+  "246": [82.0, "פינלנד"],
+  "250": [82.5, "צרפת"],
+  "266": [66.3, "גאבון"],
+  "276": [81.1, "גרמניה"],
+  "288": [64.1, "גאנה"],
+  "300": [81.0, "יוון"],
+  "320": [74.3, "גואטמלה"],
+  "324": [61.6, "גינאה"],
+  "332": [64.0, "האיטי"],
+  "340": [75.3, "הונדורס"],
+  "348": [76.5, "הונגריה"],
+  "356": [70.8, "הודו"],
+  "360": [74.1, "אינדונזיה"],
+  "364": [74.3, "איראן"],
+  "368": [70.7, "עיראק"],
+  "372": [82.8, "אירלנד"],
+  "376": [83.0, "ישראל"],
+  "380": [83.4, "איטליה"],
+  "388": [74.7, "ג'מייקה"],
+  "392": [84.3, "יפן"],
+  "400": [75.1, "ירדן"],
+  "398": [73.6, "קזחסטן"],
+  "404": [67.5, "קניה"],
+  "408": [72.3, "קוריאה הצפונית"],
+  "410": [83.6, "קוריאה הדרומית"],
+  "414": [80.7, "כוויית"],
+  "417": [72.0, "קירגיזסטן"],
+  "418": [68.1, "לאוס"],
+  "422": [80.6, "לבנון"],
+  "430": [64.1, "ליבריה"],
+  "434": [73.3, "לוב"],
+  "440": [76.4, "ליטא"],
+  "442": [82.9, "לוקסמבורג"],
+  "450": [67.9, "מדגסקר"],
+  "454": [64.3, "מלאווי"],
+  "458": [76.9, "מלזיה"],
+  "466": [59.3, "מאלי"],
+  "484": [75.1, "מקסיקו"],
+  "496": [71.6, "מונגוליה"],
+  "504": [74.3, "מרוקו"],
+  "508": [61.4, "מוזמביק"],
+  "516": [65.2, "נמיביה"],
+  "524": [71.9, "נפאל"],
+  "528": [82.4, "הולנד"],
+  "554": [82.8, "ניו זילנד"],
+  "558": [75.0, "ניקרגואה"],
+  "562": [62.7, "ניז'ר"],
+  "566": [53.7, "ניגריה"],
+  "578": [83.2, "נורווגיה"],
+  "586": [67.9, "פקיסטן"],
+  "591": [78.5, "פנמה"],
+  "598": [64.9, "פפואה גינאה החדשה"],
+  "600": [74.3, "פרגוואי"],
+  "604": [76.5, "פרו"],
+  "608": [72.7, "הפיליפינים"],
+  "616": [77.8, "פולין"],
+  "620": [81.4, "פורטוגל"],
+  "630": [80.9, "פוארטו ריקו"],
+  "634": [80.1, "קטר"],
+  "642": [76.5, "רומניה"],
+  "643": [72.4, "רוסיה"],
+  "646": [69.6, "רואנדה"],
+  "682": [76.9, "ערב הסעודית"],
+  "686": [68.5, "סנגל"],
+  "694": [54.7, "סיירה לאונה"],
+  "703": [77.9, "סלובקיה"],
+  "705": [81.8, "סלובניה"],
+  "706": [57.4, "סומליה"],
+  "710": [64.9, "דרום אפריקה"],
+  "728": [58.6, "דרום סודן"],
+  "724": [83.6, "ספרד"],
+  "729": [66.6, "סודן"],
+  "752": [83.0, "שוודיה"],
+  "756": [83.8, "שוויץ"],
+  "760": [72.7, "סוריה"],
+  "762": [72.8, "טג'יקיסטן"],
+  "764": [78.2, "תאילנד"],
+  "768": [61.4, "טוגו"],
+  "780": [73.9, "טרינידד וטובגו"],
+  "788": [76.5, "תוניסיה"],
+  "792": [78.0, "טורקיה"],
+  "800": [63.7, "אוגנדה"],
+  "804": [73.4, "אוקראינה"],
+  "784": [78.3, "איחוד האמירויות"],
+  "826": [81.3, "בריטניה"],
+  "840": [77.2, "ארצות הברית"],
+  "858": [77.8, "אורוגוואי"],
+  "860": [71.7, "אוזבקיסטן"],
+  "862": [72.8, "ונצואלה"],
+  "704": [73.6, "וייטנאם"],
+  "887": [66.1, "תימן"],
+  "894": [63.3, "זמביה"],
+  "716": [61.2, "זימבבואה"],
+  "218": [77.3, "אקוודור"],
+  "020": [84.0, "אנדורה"],
+  "024": [63.1, "אנגולה"],
+  "072": [69.6, "בוצוואנה"],
+  "064": [72.5, "בהוטן"],
+  "060": [82.0, "ברמודה"],
+  "028": [77.0, "אנטיגואה וברבודה"],
+  "052": [79.4, "ברבדוס"],
+  "084": [74.9, "בליז"],
+  "090": [73.0, "איי שלמה"],
+  "226": [59.5, "גינאה המשוונית"],
+  "232": [68.0, "אריתריאה"],
+  "260": [73.0, "גיאורגיה (האי)"],
+  "268": [73.7, "גאורגיה"],
+  "270": [62.5, "גמביה"],
+  "288": [64.1, "גאנה"],
+  "308": [73.5, "גרנדה"],
+  "328": [70.0, "גיאנה"],
+  "352": [83.0, "איסלנד"],
+  "428": [75.3, "לטביה"],
+  "426": [56.0, "לסוטו"],
+  "516": [65.2, "נמיביה"],
+  "478": [64.5, "מאוריטניה"],
+  "480": [74.7, "מאוריציוס"],
+  "498": [72.5, "מולדובה"],
+  "499": [77.3, "מונטנגרו"],
+  "090": [73.0, "איי שלמה"],
+  "414": [80.7, "כוויית"],
+  "694": [54.7, "סיירה לאונה"],
+  "662": [76.0, "סנט לוסיה"],
+  "670": [73.5, "סנט וינסנט"],
+  "740": [72.0, "סורינאם"],
+  "748": [60.2, "סווזילנד"],
+  "776": [73.2, "טונגה"],
+  "798": [68.0, "טובאלו"],
+  "558": [75.0, "ניקרגואה"],
+  "548": [70.5, "ונואטו"],
+  "540": [77.5, "קלדוניה החדשה"],
+  "626": [69.5, "טימור-לסטה"],
+};
+
+// ── Color Scale ────────────────────────────────────────────────────────────────
+const minLE = 50, maxLE = 90;
+
+const colorScale = d3.scaleSequential()
+  .domain([minLE, maxLE])
+  .interpolator(d3.interpolateRgbBasis([
+    "#8B0000",   // 50  — deep red
+    "#d73027",   // 55
+    "#f46d43",   // 60  — orange-red
+    "#fdae61",   // 65  — orange
+    "#fee08b",   // 70  — yellow
+    "#d9ef8b",   // 75  — yellow-green
+    "#a6d96a",   // 78
+    "#66bd63",   // 80  — green
+    "#1a9641",   // 83
+    "#006837",   // 87  — dark green
+    "#004529"    // 90  — very dark green
+  ]));
+
+// ── SVG & Projection ─────────────────────────────────────────────────────────
+const svg = d3.select("#world-map");
+const width = 960, height = 500;
+
+const projection = d3.geoNaturalEarth1()
+  .scale(153)
+  .translate([width / 2, height / 2]);
+
+const path = d3.geoPath().projection(projection);
+
+// Sphere (ocean)
+svg.append("path")
+  .datum({type: "Sphere"})
+  .attr("class", "sphere")
+  .attr("d", path);
+
+// Graticule
+const graticule = d3.geoGraticule().step([20, 20]);
+svg.append("path")
+  .datum(graticule())
+  .attr("class", "graticule")
+  .attr("d", path);
+
+// ── Tooltip ──────────────────────────────────────────────────────────────────
+const tooltip = document.getElementById("tooltip");
+
+function getBarColor(val) {
+  return colorScale(val);
+}
+
+function showTooltip(event, countryName, le) {
+  const ttCountry = document.getElementById("tt-country");
+  const ttValue   = document.getElementById("tt-value");
+  const ttBar     = document.getElementById("tt-bar");
+
+  ttCountry.textContent = countryName;
+  if (le !== null) {
+    ttValue.textContent = le.toFixed(1) + " שנים";
+    const pct = ((le - minLE) / (maxLE - minLE)) * 100;
+    ttBar.style.width  = Math.min(100, Math.max(0, pct)) + "%";
+    ttBar.style.background = getBarColor(le);
+  } else {
+    ttValue.textContent = "אין נתונים";
+    ttBar.style.width = "0%";
+  }
+
+  tooltip.style.display = "block";
+  moveTooltip(event);
+}
+
+function moveTooltip(event) {
+  const x = event.clientX, y = event.clientY;
+  const tw = tooltip.offsetWidth, th = tooltip.offsetHeight;
+  let left = x + 14, top = y - 10;
+  if (left + tw > window.innerWidth - 10)  left = x - tw - 14;
+  if (top + th  > window.innerHeight - 10) top  = y - th - 10;
+  tooltip.style.left = left + "px";
+  tooltip.style.top  = top  + "px";
+}
+
+function hideTooltip() {
+  tooltip.style.display = "none";
+}
+
+// ── Load Map ─────────────────────────────────────────────────────────────────
+const topoURL = "https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json";
+
+d3.json(topoURL).then(world => {
+  const countries = topojson.feature(world, world.objects.countries);
+
+  // Draw countries
+  svg.selectAll(".country")
+    .data(countries.features)
+    .join("path")
+      .attr("class", d => {
+        const key = String(+d.id).padStart(3, "0");
+        return "country" + (lifeExpData[key] ? "" : " no-data");
+      })
+      .attr("d", path)
+      .attr("fill", d => {
+        const key = String(+d.id).padStart(3, "0");
+        const entry = lifeExpData[key];
+        return entry ? colorScale(entry[0]) : "#2e4a62";
+      })
+      .on("mouseover", function(event, d) {
+        const key = String(+d.id).padStart(3, "0");
+        const entry = lifeExpData[key];
+        const name = entry ? entry[1] : ("קוד: " + key);
+        const le   = entry ? entry[0] : null;
+        showTooltip(event, name, le);
+        d3.select(this).raise();
+      })
+      .on("mousemove", moveTooltip)
+      .on("mouseleave", hideTooltip);
+
+  // Country borders
+  svg.append("path")
+    .datum(topojson.mesh(world, world.objects.countries, (a,b) => a !== b))
+    .attr("fill", "none")
+    .attr("stroke", "#1e3a54")
+    .attr("stroke-width", 0.4)
+    .attr("d", path);
+
+  // ── Stats Bar ──────────────────────────────────────────────────────────────
+  const allValues = Object.values(lifeExpData).map(v => v[0]);
+  const globalAvg = (allValues.reduce((a,b) => a+b, 0) / allValues.length).toFixed(1);
+
+  const maxEntry = Object.entries(lifeExpData).reduce((best, [k,v]) => v[0] > best[0] ? [v[0], v[1]] : best, [0,""]);
+  const minEntry = Object.entries(lifeExpData).reduce((best, [k,v]) => v[0] < best[0] ? [v[0], v[1]] : best, [999,""]);
+
+  document.getElementById("stat-global").textContent   = globalAvg;
+  document.getElementById("stat-max").textContent      = maxEntry[1] + " (" + maxEntry[0].toFixed(1) + ")";
+  document.getElementById("stat-min").textContent      = minEntry[1] + " (" + minEntry[0].toFixed(1) + ")";
+  document.getElementById("stat-countries").textContent = Object.keys(lifeExpData).length;
+
+  // ── Legend ─────────────────────────────────────────────────────────────────
+  buildLegend();
+});
+
+function buildLegend() {
+  const legendSvg = d3.select("#legend-svg");
+  const lw = 400, lh = 44;
+  const barX = 30, barY = 8, barW = 340, barH = 16;
+
+  // Gradient definition
+  const defs = legendSvg.append("defs");
+  const grad = defs.append("linearGradient").attr("id","legendGrad");
+  const stops = d3.range(0, 1.01, 0.05);
+  stops.forEach(t => {
+    grad.append("stop")
+      .attr("offset", (t * 100) + "%")
+      .attr("stop-color", colorScale(minLE + t * (maxLE - minLE)));
+  });
+
+  // Gradient bar
+  legendSvg.append("rect")
+    .attr("x", barX).attr("y", barY)
+    .attr("width", barW).attr("height", barH)
+    .attr("rx", 4)
+    .style("fill", "url(#legendGrad)")
+    .style("stroke", "#2a5a80").style("stroke-width", 0.5);
+
+  // Ticks
+  const tickVals = [50, 55, 60, 65, 70, 75, 80, 85, 90];
+  const xScale = d3.scaleLinear().domain([minLE, maxLE]).range([barX, barX + barW]);
+
+  tickVals.forEach(v => {
+    const x = xScale(v);
+    legendSvg.append("line")
+      .attr("x1", x).attr("x2", x)
+      .attr("y1", barY + barH).attr("y2", barY + barH + 4)
+      .attr("stroke", "#a0c4e0").attr("stroke-width", 1);
+
+    legendSvg.append("text")
+      .attr("x", x).attr("y", barY + barH + 14)
+      .attr("text-anchor", "middle")
+      .attr("class", "legend-label")
+      .text(v);
+  });
+}
+</script>
+</body>
+</html>
